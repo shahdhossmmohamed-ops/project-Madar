@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MADAR - Orbital Debris Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="globe"></canvas>
+
+<header class="topbar">
+  <div class="brand"><span class="logo">◎</span><b>MADAR</b></div>
+  <nav id="nav">
+    <button data-page="tracker" class="active" data-i18n="nav_tracker"></button>
+    <button data-page="catalog" data-i18n="nav_catalog"></button>
+    <button data-page="lab" data-i18n="nav_lab"></button>
+    <button data-page="report" data-i18n="nav_report"></button>
+    <button id="langBtn" class="lang">العربية</button>
+  </nav>
+  <div class="clock"><span id="dataBadge" class="badge demo"></span><span id="clockText">--</span></div>
+</header>
+
+<!-- ============================ TRACKER ============================ -->
+<main id="page-tracker" class="page active">
+  <aside class="col left">
+    <div class="search panel-lite">
+      <input id="searchInput" type="text" autocomplete="off" data-i18n-ph="search_ph">
+      <div id="searchResults" class="dropdown" hidden></div>
+    </div>
+
+    <section class="panel">
+      <h3 data-i18n="tracked"></h3>
+      <div id="trackedCount" class="big cyan">0</div>
+      <div id="trackedSub" class="sub"></div>
+    </section>
+
+    <section class="panel">
+      <h3 data-i18n="conj"></h3>
+      <div id="conjCount" class="big orange">0</div>
+      <div id="conjSub" class="sub"></div>
+      <div id="conjProgress" class="progress" hidden><i></i></div>
+      <div id="conjList" class="list"></div>
+      <button id="conjMore" class="link" hidden></button>
+      <div class="conj-controls">
+        <select id="conjWindow">
+          <option value="6" data-i18n="h6"></option><option value="12" data-i18n="h12"></option><option value="24" selected data-i18n="h24"></option><option value="72" data-i18n="h72"></option>
+        </select>
+        <select id="conjThr">
+          <option value="1" selected data-i18n="k1"></option><option value="5" data-i18n="k5"></option><option value="10" data-i18n="k10"></option>
+        </select>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 data-i18n="pc_title"></h3>
+      <label class="lbl" data-i18n="obj1"></label>
+      <input id="pcA" type="text" data-i18n-ph="pc_ph1" autocomplete="off">
+      <label class="lbl" data-i18n="obj2"></label>
+      <input id="pcB" type="text" data-i18n-ph="pc_ph2" autocomplete="off">
+      <label class="lbl" data-i18n="window"></label>
+      <select id="pcWindow">
+        <option value="1" data-i18n="d1"></option><option value="3" data-i18n="d3"></option>
+        <option value="7" selected data-i18n="d7"></option><option value="30" data-i18n="d30"></option>
+      </select>
+      <button id="pcGo" class="btn wide" data-i18n="compute"></button>
+      <div id="pcResult" class="pc-result" hidden></div>
+      <details class="how"><summary data-i18n="how"></summary><p id="howBody" data-i18n="how_body"></p></details>
+    </section>
+    <div class="disclaimer" data-i18n="disclaimer"></div>
+  </aside>
+
+  <aside class="col right">
+    <section class="panel">
+      <h3 data-i18n="congestion"></h3>
+      <div class="tabs" id="congTabs">
+        <button class="on" data-c="0">LEO</button><button data-c="1">MEO</button><button data-c="2">GEO</button><button data-c="3">HEO</button>
+      </div>
+      <div id="congLevel" class="level"></div>
+      <div id="congInfo" class="sub"></div>
+    </section>
+
+    <section class="panel">
+      <h3 data-i18n="debris"></h3>
+      <div id="debrisCount" class="big red">0</div>
+      <div id="debrisList" class="list"></div>
+      <button id="debrisMore" class="link" data-i18n="show_more"></button>
+    </section>
+
+    <section class="panel">
+      <h3 data-i18n="reentry"></h3>
+      <div id="reentryCount" class="sub"></div>
+      <div class="tabs" id="reTabs"><button class="on" data-r="up" data-i18n="upcoming"></button><button data-r="rec" data-i18n="recent"></button></div>
+      <div id="reentryList" class="list"></div>
+      <button id="reentryMore" class="link" data-i18n="show_more"></button>
+      <div class="sub tiny" data-i18n="reentry_note"></div>
+    </section>
+
+    <section class="panel">
+      <h3 data-i18n="orbit_dist"></h3>
+      <ul class="dist" id="distList"></ul>
+    </section>
+
+    <section class="panel">
+      <h3 data-i18n="sources"></h3>
+      <div class="sub" id="sourceLine"></div>
+      <div class="sub tiny" data-i18n="sources_credit"></div>
+    </section>
+  </aside>
+
+  <div id="objCard" class="objcard" hidden></div>
+
+  <div class="bottom">
+    <div class="ticker" id="ticker"><div class="ticker-track" id="tickerTrack"></div></div>
+    <div class="filters" id="filters">
+      <button class="on" data-f="0" data-i18n="f_all"></button><button data-f="1" data-i18n="f_active"></button>
+      <button data-f="2" data-i18n="f_debris"></button><button data-f="3" data-i18n="f_rb"></button><button data-f="4" data-i18n="f_const"></button>
+    </div>
+    <div class="tools">
+      <button id="timeBtn" class="mini" data-i18n="pause"></button>
+      <select id="speedSel" class="mini"><option value="1">1×</option><option value="60">60×</option><option value="600">600×</option><option value="3600">3600×</option></select>
+      <button id="nowBtn" class="mini" data-i18n="now"></button>
+      <button id="tleBtn" class="mini" data-i18n="load_tle"></button>
+      <select id="demoSize" class="mini"><option>1000</option><option selected>2000</option><option>3000</option><option>6000</option><option>12000</option></select>
+      <button id="demoBtn" class="mini" data-i18n="regen"></button>
+      <input id="tleFile" type="file" accept=".txt,.tle,.3le" hidden>
+    </div>
+  </div>
+</main>
+
+<!-- ============================ CATALOG ============================ -->
+<main id="page-catalog" class="page scroll">
+  <div class="wrap">
+    <h2 data-i18n="cat_title"></h2>
+    <p class="sub" data-i18n="cat_sub"></p>
+    <div class="toolbar">
+      <input id="catSearch" type="text" data-i18n-ph="search_cat_ph">
+      <select id="catSortKey">
+        <option value="0" data-i18n="so_id"></option><option value="1" selected data-i18n="so_name"></option><option value="2" data-i18n="so_alt"></option><option value="3" data-i18n="so_period"></option><option value="4" data-i18n="so_inc"></option>
+      </select>
+      <select id="catSortDir"><option value="1" data-i18n="asc"></option><option value="0" data-i18n="desc"></option></select>
+      <button id="catAdd" class="btn" data-i18n="add_obj"></button>
+    </div>
+    <div id="catOpTime" class="sub"></div>
+    <div class="tablewrap"><table id="catTable"><thead></thead><tbody></tbody></table></div>
+    <div class="pager"><button id="catPrev" class="mini" data-i18n="prev"></button><span id="catPage"></span><button id="catNext" class="mini" data-i18n="next"></button></div>
+
+    <section class="panel static">
+      <h3 data-i18n="band_title"></h3>
+      <div class="toolbar">
+        <label><span data-i18n="band_from"></span> <input id="bandLo" type="number" value="500" min="0" max="100000"></label>
+        <label><span data-i18n="band_to"></span> <input id="bandHi" type="number" value="600" min="0" max="100000"></label>
+        <button id="bandGo" class="btn" data-i18n="band_go"></button>
+      </div>
+      <div id="bandResult" class="sub"></div>
+      <div id="bandList" class="list"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ============================ LAB ============================ -->
+<main id="page-lab" class="page scroll">
+  <div class="wrap">
+    <h2 data-i18n="lab_title"></h2>
+    <p class="sub" data-i18n="lab_sub"></p>
+
+    <div class="labgrid">
+      <section class="panel static" id="labAvl">
+        <h3 data-i18n="avl"></h3><p class="sub" data-i18n="avl_desc"></p>
+        <div class="toolbar"><input type="number" class="v" data-i18n-ph="value_ph"><button class="btn ins" data-i18n="insert"></button><button class="btn del" data-i18n="remove"></button><button class="btn rnd" data-i18n="random"></button><button class="btn rst" data-i18n="reset"></button></div>
+        <div class="stats"></div><div class="msg"></div><svg class="viz" viewBox="0 0 560 260"></svg>
+      </section>
+
+      <section class="panel static" id="labHash">
+        <h3 data-i18n="hash"></h3><p class="sub" data-i18n="hash_desc"></p>
+        <div class="toolbar"><input type="number" class="v" data-i18n-ph="value_ph"><button class="btn ins" data-i18n="insert"></button><button class="btn find" data-i18n="find"></button><button class="btn del" data-i18n="remove"></button><button class="btn rnd" data-i18n="random"></button><button class="btn rst" data-i18n="reset"></button></div>
+        <div class="stats"></div><div class="msg"></div><div class="hashviz"></div>
+      </section>
+
+      <section class="panel static" id="labHeap">
+        <h3 data-i18n="heap"></h3><p class="sub" data-i18n="heap_desc"></p>
+        <div class="toolbar"><input type="number" class="v" data-i18n-ph="value_ph"><button class="btn ins" data-i18n="push"></button><button class="btn del" data-i18n="pop"></button><button class="btn rnd" data-i18n="random"></button><button class="btn rst" data-i18n="reset"></button></div>
+        <div class="stats"></div><div class="msg"></div><svg class="viz" viewBox="0 0 560 220"></svg><div class="arr"></div>
+      </section>
+
+      <section class="panel static" id="labSort">
+        <h3 data-i18n="qs"></h3><p class="sub" data-i18n="qs_desc"></p>
+        <div class="toolbar"><input type="text" class="list" value="9, 4, 7, 1, 8, 2, 6, 3, 5, 0" data-i18n-ph="list_ph"><button class="btn go" data-i18n="sortit"></button><button class="btn rnd" data-i18n="random"></button></div>
+        <div class="toolbar"><button class="mini prev">◀</button><span class="stepinfo"></span><button class="mini next">▶</button></div>
+        <div class="msg"></div><div class="bars"></div>
+      </section>
+    </div>
+
+    <section class="panel static">
+      <h3 data-i18n="bench_title"></h3>
+      <button id="benchGo" class="btn" data-i18n="bench_run"></button>
+      <div id="benchOut" class="bench"></div>
+    </section>
+
+    <section class="panel static">
+      <h3 data-i18n="cx_title"></h3>
+      <div class="tablewrap"><table id="cxTable"></table></div>
+    </section>
+  </div>
+</main>
+
+<!-- ============================ REPORT ============================ -->
+<main id="page-report" class="page scroll">
+  <div class="wrap" id="reportWrap">
+    <h2 data-i18n="rep_title"></h2>
+    <p class="sub" data-i18n="rep_sub"></p>
+    <section class="panel static"><h3 data-i18n="rep_team"></h3><div id="repTeam"></div></section>
+    <section class="panel static"><h3 data-i18n="rep_export"></h3>
+      <div class="toolbar noprint">
+        <button class="btn" id="expCat" data-i18n="exp_cat"></button>
+        <button class="btn" id="expConj" data-i18n="exp_conj"></button>
+        <button class="btn" id="expJson" data-i18n="exp_json"></button>
+        <button class="btn" id="expPrint" data-i18n="exp_print"></button>
+      </div><div id="expMsg" class="sub"></div>
+    </section>
+    <section class="panel static"><h3 data-i18n="rep_ds"></h3><div id="repDs" class="prose"></div></section>
+    <section class="panel static"><h3 data-i18n="rep_model"></h3><div id="repModel" class="prose"></div></section>
+    <section class="panel static"><h3 data-i18n="rep_credit"></h3><div id="repCredit" class="prose"></div></section>
+  </div>
+</main>
+
+<!-- ============================ MODAL / TOAST ============================ -->
+<div id="modal" class="modal" hidden><div class="modal-box"><h3 id="modalTitle"></h3><form id="modalForm"></form><div id="modalErr" class="err"></div>
+  <div class="modal-actions"><button id="modalSave" class="btn" data-i18n="save"></button><button id="modalCancel" class="btn ghost" data-i18n="cancel"></button></div></div></div>
+<div id="toast" class="toast" hidden></div>
+<div id="boot" class="boot"><div><div class="logo big">◎</div><div id="bootMsg">Loading C++ core (WebAssembly)...</div></div></div>
+
+<script src="js/config.js"></script>
+<script src="js/wasm_data.js"></script>
+<script src="js/earth_data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/core.js"></script>
+<script src="js/globe.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/report.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
