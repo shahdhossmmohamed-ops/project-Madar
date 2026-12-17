@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MADAR - Orbital Space Debris Tracker - Project Report</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #111; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; color: #0b3a5c; }
+  h2 { font-size: 15pt; color: #0b3a5c; border-bottom: 2px solid #0b3a5c; padding-bottom: 2pt; margin-top: 20pt; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; color: #174e7a; margin: 12pt 0 3pt; page-break-after: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 9.5pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #9ab; padding: 3pt 6pt; text-align: left; vertical-align: top; }
+  th { background: #e8f0f7; }
+  code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; }
+  pre { background: #f4f6f8; border: 1px solid #cdd6de; padding: 6pt; white-space: pre-wrap; page-break-inside: avoid; }
+  figure { margin: 8pt 0; page-break-inside: avoid; text-align: center; }
+  figure img { width: 100%; border: 1px solid #889; }
+  figcaption { font-size: 9pt; color: #345; margin-top: 2pt; }
+  .cover { text-align: center; padding-top: 60mm; page-break-after: always; }
+  .cover .sub { font-size: 13pt; color: #345; margin: 6pt 0; }
+  .ar { direction: rtl; text-align: right; font-family: "DejaVu Sans", Arial, sans-serif; }
+  .note { background: #fff7e0; border: 1px solid #e0c060; padding: 5pt 8pt; margin: 6pt 0; }
+  .pb { page-break-before: always; }
+  .small { font-size: 9pt; color: #445; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>MADAR</h1>
+  <div class="sub">Orbital Space Debris Tracker</div>
+  <div class="sub">Project Report &middot; Data Structures (CF216)</div>
+  <div class="sub">Innovation University &middot; Faculty of Computers &amp; IT</div>
+  <br><br>
+  <table style="width:70%;margin:auto">
+    <tr><th>#</th><th>Name</th><th>University ID</th><th>Group</th></tr>
+    <tr><td>1</td><td>Haneen Mostafa Ibrahim</td><td>25030059</td><td>G2</td></tr>
+    <tr><td>2</td><td>Shahd Hossam Mohamed</td><td>25030277</td><td>G2</td></tr>
+    <tr><td>3</td><td>Mariam Ahmed Fathy (team leader)</td><td>25030088</td><td>G16</td></tr>
+  </table>
+</div>
+
+<h2>0. ملخص بالعربية</h2>
+<div class="ar">
+<p><b>المشكلة:</b> يدور حول الأرض عشرات الآلاف من الأجسام (أقمار فعّالة، حطام، أجزاء صواريخ). اختبار كل زوج منها لمعرفة هل سيقتربان من بعضهما يحتاج وقتًا هائلًا (O(n²) لكل لحظة)، وإيجاد الأجسام في نطاق ارتفاع معيّن أو جسم برقمه يبطؤ إذا مسحنا القائمة كاملة.</p>
+<p><b>الحل:</b> نظام «مدار» بلغة C++ يخزّن الأجسام ويفهرسها بهياكل بيانات مكتوبة يدويًا: <b>شجرة AVL</b> للارتفاعات (استعلام نطاق O(log n + k))، <b>جدول تجزئة مع إعادة تجزئة</b> للوصول برقم NORAD في O(1) ولشبكة الخلايا ثلاثية الأبعاد، <b>كومة ثنائية (طابور أولوية)</b> لترتيب الاقترابات حسب احتمال التصادم، و<b>QuickSort</b> مكتوبة يدويًا لكل الجداول والترتيبات. النواة تُترجم إلى WebAssembly وتعمل داخل صفحة ويب ثلاثية الأبعاد (واجهة عربي/إنجليزي)، وهناك أيضًا برنامج كونسول واختبارات وحدة (أكثر من 20 ألف فحص).</p>
+<p><b>تنبيه صريح:</b> النموذج المداري مبسّط (جسمان + J2) وليس SGP4، واحتمال التصادم تقدير تعليمي، والبيانات الافتراضية مولَّدة وليست حقيقية (يمكن تحميل ملف TLE حقيقي). الواجهة مستوحاة من موقع OrbitSmith بإذن من صانعه Seita Iizuka وبشرط ذكره، وكل الكود وهياكل البيانات كُتبت من الصفر في هذا المشروع.</p>
+</div>
+
+<h2>1. Problem statement</h2>
+<p>More than 30,000 tracked objects orbit the Earth: working satellites, dead satellites, rocket bodies and fragments of past
+break-ups. Operators need to know <b>which objects will pass close to each other</b>, <b>how likely a collision is</b>,
+<b>which altitudes are crowded</b> and <b>which objects are about to re-enter</b>. Doing this naively is expensive:</p>
+<ul>
+  <li>comparing every pair of <i>n</i> objects at every time step costs O(n²) per step;</li>
+  <li>finding "everything between 780 and 820 km" by scanning the list costs O(n) every time;</li>
+  <li>finding one object by id by scanning costs O(n) every time.</li>
+</ul>
+<p>Our system solves the same problem for a catalogue of thousands of objects in a browser, using data structures that make each of
+these operations fast, and it shows the structures working live.</p>
+
+<h2>2. Goals</h2>
+<ol>
+  <li>Store and manage an object catalogue (add, search, edit, delete, sort, display) with full input validation.</li>
+  <li>Use <b>at least two real data structures</b> (we use four, all hand-written) and justify each choice with time and space complexity.</li>
+  <li>Predict close approaches (conjunctions) and estimate collision probability.</li>
+  <li>Show the catalogue in 3-D and report orbital congestion, major debris sources and re-entry candidates.</li>
+  <li>Handle exceptional cases (empty structure, missing item, duplicate key, invalid values) without crashing.</li>
+  <li>Provide a Data Structures Lab page that visualises each structure step by step.</li>
+</ol>
+
+<h2>3. System design</h2>
+<h3>3.1 Architecture</h3>
+<style>
+ .arch{width:100%;border-collapse:separate;border-spacing:0 10pt;font-size:9pt}
+ .arch td{border:1.5px solid #174e7a;border-radius:5px;padding:6pt 8pt;background:#f3f8fc;vertical-align:top}
+ .arch td.arrow{border:0;background:none;text-align:center;font-size:9pt;color:#345;padding:0;line-height:1}
+ .arch b{color:#0b3a5c}
+</style>
+<table class="arch">
+<tr><td colspan="3"><b>Browser</b> (<code>index.html</code>): WebGL globe &middot; side panels &middot; Catalogue page &middot; Lab page &middot; Report page.<br>JavaScript only <i>draws</i> and calls the exported C functions.</td></tr>
+<tr><td colspan="3" class="arrow">&#9660; JSON text + Float32 position buffer (WebAssembly linear memory) &#9650;</td></tr>
+<tr><td style="width:34%"><b>wasm_api.cpp</b><br>C interface for the browser</td><td style="width:33%"><b>main.cpp</b><br>console menu application</td><td><b>tests/test_all.cpp</b><br>20,672 checks</td></tr>
+<tr><td colspan="3" class="arrow">&#9660;</td></tr>
+<tr><td colspan="2"><b>Catalog</b> (<code>catalog.cpp</code>)<br><code>objects_</code>: DynArray&lt;SpaceObject&gt;<br><code>idIndex_</code>: HashTable&lt;id, slot&gt;<br><code>altIndex_</code>: AltitudeAVL<br><code>sortedSlots()</code>: QuickSort</td>
+    <td><b>ScreeningSession</b> (<code>conjunction.cpp</code>)<br>1 AVL pre-filter<br>2 time sweep + 3-D HashTable grid<br>3 golden-section refinement (TCA)<br>4 Pc estimate &nbsp; 5 BinaryHeap ranking</td></tr>
+<tr><td colspan="3" class="arrow">&#9660;</td></tr>
+<tr><td colspan="2"><b>orbit.cpp</b><br>propagator (Kepler + J2 drift)</td><td><b>Hand-written structures</b><br><code>dynarray</code> &middot; <code>avl_tree</code> &middot; <code>hash_table</code> &middot; <code>binary_heap</code> &middot; <code>sorting</code></td></tr>
+</table>
+<p>The same C++ core is compiled three ways: into the console program, into the unit-test program and (through
+<code>clang --target=wasm32-wasi</code>) into <code>madar_core.wasm</code> for the browser. JavaScript contains <b>no
+algorithms of the project</b>; it only draws.</p>
+
+<h3>3.2 Main classes and functions</h3>
+<table>
+<tr><th>Unit</th><th>Responsibility</th></tr>
+<tr><td><code>DynArray&lt;T&gt;</code></td><td>growable array (capacity doubles), the backing store of everything else</td></tr>
+<tr><td><code>AltitudeAVL</code></td><td>AVL tree keyed by (perigee, id) with <code>maxHigh</code> (largest apogee in the subtree) per node; insert, remove, contains, <code>queryOverlap</code>, <code>queryKeyRange</code>, <code>validate</code></td></tr>
+<tr><td><code>HashTable&lt;K,V&gt;</code></td><td>separate chaining, power-of-two buckets, <code>rehash</code> when load &gt; 0.75, free list of nodes</td></tr>
+<tr><td><code>BinaryHeap&lt;T,Before&gt;</code></td><td>array heap with sift-up / sift-down, comparator decides min- or max-heap</td></tr>
+<tr><td><code>quickSort</code></td><td>median-of-three, Hoare-style partition, recurse on the smaller half, insertion sort below 12 elements</td></tr>
+<tr><td><code>SpaceObject</code>, <code>propagate()</code></td><td>orbital elements, derived parameters, position/velocity at any time</td></tr>
+<tr><td><code>Catalog</code></td><td>add / remove / update / find / search / sortedSlots / altitudeBand, keeps hash table and AVL tree consistent</td></tr>
+<tr><td><code>ScreeningSession</code></td><td>incremental conjunction screening (so the browser never freezes), then ranking through the heap</td></tr>
+<tr><td><code>analyzePair()</code></td><td>all close approaches of two chosen objects and their collision probability</td></tr>
+</table>
+
+<h2>4. Data structures and algorithms — choice and complexity</h2>
+<table>
+<tr><th>Structure / operation</th><th>Time</th><th>Space</th><th>Why it was chosen</th></tr>
+<tr><td>AVL tree: insert, delete, find</td><td>O(log n), height &le; 1.44 log₂ n</td><td>O(n)</td><td>Catalogue data arrives sorted (e.g. by launch), which would make a plain BST degenerate to a list. The AVL tree stays balanced; an ordered structure is needed for range queries, which a hash table cannot do.</td></tr>
+<tr><td>AVL range / overlap query</td><td>O(log n + k)</td><td>O(log n) stack</td><td>"Which objects occupy 780–820 km?" without scanning all n. Storing <code>maxHigh</code> in each node lets us prune whole subtrees (interval-tree idea).</td></tr>
+<tr><td>Hash table: insert, find, erase</td><td>O(1) average, O(n) worst</td><td>O(n + buckets)</td><td>Looking up one NORAD id is a point query: constant time beats O(log n). Also used as the 3-D collision grid and to group debris by parent event.</td></tr>
+<tr><td>Hash table: rehash</td><td>O(n) once, amortised O(1) per insert</td><td>O(n)</td><td>Buckets double when the load factor passes 0.75 so chains stay short (measured longest chain: 4–5 for 3,000–6,000 keys).</td></tr>
+<tr><td>Binary heap: push, pop</td><td>O(log n)</td><td>O(n)</td><td>We only ever need the <i>next most dangerous</i> conjunction, not a fully sorted list; a heap gives that without sorting everything first.</td></tr>
+<tr><td>QuickSort</td><td>O(n log n) avg, O(n²) worst</td><td>O(log n) stack</td><td>In place, fast in practice. Median-of-three pivot avoids the worst case on sorted data (tested with 200,000 sorted elements); recursion always goes into the smaller half so the stack stays O(log n).</td></tr>
+<tr><td>Dynamic array: push_back</td><td>O(1) amortised</td><td>O(n)</td><td>Contiguous, cache friendly; replaces <code>std::vector</code>.</td></tr>
+</table>
+
+<h3>4.1 Conjunction screening pipeline</h3>
+<ol>
+  <li><b>AVL pre-filter.</b> Two objects can only come within <i>d</i> km if their altitude ranges, widened by <i>d</i>, overlap. For each object an interval query asks the tree for partners; objects with none are dropped. O(n log n + k).</li>
+  <li><b>Time sweep with a 3-D hash grid.</b> Every 30 s each remaining object is propagated and inserted into a hash table keyed by its grid cell (cell size ≈ the farthest two objects can approach inside one step). Only objects in the same or the 13 "forward" neighbouring cells are compared, so a step costs about O(n) instead of O(n²). On a measured run (3,000 objects, 24 h, 30-second steps) the grid performed 1.7·10⁷ pair checks instead of about 1.3·10¹⁰ for brute force (4.5·10⁶ pairs × 2,881 steps) — roughly 760 times fewer.</li>
+  <li><b>Refinement.</b> For a close pair, a golden-section search finds the exact time of closest approach (TCA) and miss distance (40 iterations).</li>
+  <li><b>Probability.</b> <i>Pc = R² / (2σ²) · exp(−d² / (2σ²))</i> with R = sum of the object radii, d = miss distance and σ = combined position uncertainty (0.5 km + 1 km per day of element age, per object).</li>
+  <li><b>Ranking.</b> Every event is pushed into the max-heap and popped in order of decreasing Pc.</li>
+</ol>
+
+<h3>4.2 Space complexity</h3>
+<p>The catalogue costs O(n) (array + hash-table nodes + AVL nodes). Screening adds O(n) for states, grid and found pairs. The
+AVL tree and the QuickSort use only O(log n) stack. Nothing is quadratic in memory.</p>
+
+<h2>5. Exceptional cases handled</h2>
+<table>
+<tr><th>Case</th><th>Behaviour</th></tr>
+<tr><td>Delete / edit / sort / screen on an empty catalogue</td><td>Returns <code>Status::EmptyCatalog</code> with a message; no crash</td></tr>
+<tr><td>Item not found</td><td><code>Status::NotFound</code> (delete, edit, pair analysis); search shows "No matches"</td></tr>
+<tr><td>Duplicate NORAD id</td><td><code>Status::DuplicateId</code>; catalogue unchanged</td></tr>
+<tr><td>Invalid values (eccentricity ≥ 0.95, inclination &lt; 0 or &gt; 180, mean motion outside 0.5–17, perigee &lt; 80 km, empty name, id ≤ 0, NaN)</td><td><code>Status::InvalidInput</code> with the exact reason; console re-asks the value, web form shows the message</td></tr>
+<tr><td>Pop from an empty heap, erase from an empty hash table, remove from an empty AVL tree</td><td>Return <code>false</code>; no exception, no crash</td></tr>
+<tr><td>Same object twice in the probability form</td><td>"Please choose two different objects."</td></tr>
+<tr><td>Malformed lines in a TLE file</td><td>Counted as rejected; the first error message is reported</td></tr>
+<tr><td>Sorting 0 or 1 elements, all-equal keys, already-sorted input</td><td>Correct result (unit tests)</td></tr>
+</table>
+
+<h2 class="pb">6. Test cases</h2>
+<h3>6.1 Unit tests (<code>make test</code>)</h3>
+<pre>Running unit tests...
+[ DynArray ]  [ AVL tree (altitude index) ]  [ Hash table (separate chaining + rehashing) ]
+[ Binary heap (priority queue) ]  [ QuickSort ]  [ Orbit model ]
+[ Catalog (hash table + AVL + sort) ]  [ Conjunction engine ]
+
+20672 checks, 0 failed</pre>
+<p>Highlights: 1,023 ascending inserts keep the AVL height ≤ 14 and pass <code>validate()</code>; 4,000 random insert/delete
+operations agree with a reference list; 5,000 hash-table inserts force at least 9 rehashes while every key stays findable; 2,000 heap pushes
+drain in sorted order; QuickSort is checked on random / ascending / descending / all-equal / few-distinct inputs of 2…5,000 elements and
+on 200,000 sorted elements; two crossing satellites phased to meet are reported as exactly one conjunction with relative speed 9–12 km/s;
+two satellites 90° apart on one orbit are correctly reported as no conjunction.</p>
+
+<h3>6.2 Console test cases (inputs and real outputs)</h3>
+<p class="small">Generated by <code>tools/run_console_cases.sh</code> on the 2,000-object synthetic catalogue.</p>
+<table>
+<tr><th>Test</th><th>Input</th><th>Output</th></tr>
+<tr><td>T1 delete missing id</td><td><code>2</code> → <code>999999999</code></td><td>No object with id 999999999.</td></tr>
+<tr><td>T2 invalid numbers</td><td><code>2</code> → <code>abc</code>, <code>-5</code>, <code>12345</code></td><td>"Invalid number. Please enter a value between 1 and 1e+09." (twice), then "No object with id 12345."</td></tr>
+<tr><td>T3 duplicate id</td><td>add id <code>900001</code></td><td>An object with id 900001 already exists.</td></tr>
+<tr><td>T4 bad then good add, then search</td><td>ecc <code>1.7</code>, then <code>0.0005</code>; search <code>iss test</code></td><td>"Invalid number. Please enter a value between 0 and 0.94." → Object added → <code>25544 ISS TEST ACTIVE LEO perigee 413.3 km apogee 420.1 km period 92.90 min inc 51.60</code></td></tr>
+<tr><td>T5 search, nothing found</td><td><code>zzzz</code></td><td>No matches.</td></tr>
+<tr><td>T6 AVL range query</td><td>900 – 910 km</td><td>78 object(s) occupy the band 900-910 km. (+ list)</td></tr>
+<tr><td>T7 QuickSort</td><td>sort by altitude, descending</td><td>highest perigee first: DEMO-GEO-048 … 35,79x km … (2,000 objects)</td></tr>
+<tr><td>T8 conjunction screening</td><td>6 h, &lt; 1 km</td><td>4 conjunction(s); e.g. <code>MEDIUM Pc=2.46e-06 miss=0.476 km v=4.64 km/s DEMOSTAR-0040 x TEST-ENCOUNTER-3 DEB</code>; 1.8·10⁶ pair checks, 2,926 refinements</td></tr>
+<tr><td>T9 pair probability</td><td>900001 × 900002, 7 days</td><td>closest sampled distance 1159.164 km; close approaches: 0; Pc 0</td></tr>
+<tr><td>T10 same object twice</td><td>900001 × 900001</td><td>Please choose two different objects.</td></tr>
+<tr><td>T11 structure state</td><td>menu 9</td><td>AVL: 2000 nodes, height 12 (perfect tree would be 11), valid=yes; hash table: 2000 entries, 4096 buckets, load 0.49, 8 rehashes, longest chain 4</td></tr>
+</table>
+<p class="small">Full transcript: <code>docs/test_outputs.txt</code>.</p>
+
+<h3>6.3 Measured benefit of the structures (Lab page, 3,000 objects, 1,500 repetitions)</h3>
+<table>
+<tr><th>Question</th><th>Smart structure</th><th>Linear scan</th><th>Speed-up</th></tr>
+<tr><td>Find an object by id</td><td>Hash table 0.10 ms</td><td>4.10 ms</td><td>≈ 41×</td></tr>
+<tr><td>Objects between 900 and 910 km</td><td>AVL tree 1.70 ms</td><td>9.60 ms</td><td>≈ 6×</td></tr>
+</table>
+<p class="small">Measured in headless Chromium on the development machine (WebAssembly); absolute numbers vary by computer, the ratio is what matters.</p>
+
+<h2 class="pb">7. Screenshots</h2>
+<figure><img src="screenshots/01_tracker.png"><figcaption>Fig. 1 — Tracker page: 3-D globe with the object cloud, congestion, debris sources, re-entry watch and conjunction list.</figcaption></figure>
+<figure><img src="screenshots/02_conjunction_focus.png"><figcaption>Fig. 2 — A conjunction selected: the two objects are marked and the card shows time of closest approach, miss distance, relative speed and Pc.</figcaption></figure>
+<figure><img src="screenshots/03_collision_probability.png"><figcaption>Fig. 3 — Collision-probability form for two chosen objects over 7 days.</figcaption></figure>
+<figure><img src="screenshots/04_object_selected.png"><figcaption>Fig. 4 — A single object found with the search box (hash-table lookup) and its orbit drawn.</figcaption></figure>
+<figure><img src="screenshots/05_catalog.png"><figcaption>Fig. 5 — Catalogue page: sorted by QuickSort, with edit / delete per row.</figcaption></figure>
+<figure><img src="screenshots/06_invalid_input_error.png"><figcaption>Fig. 6 — Exceptional case: eccentricity 1.7 is rejected with a clear message.</figcaption></figure>
+<figure><img src="screenshots/07_added_and_search.png"><figcaption>Fig. 7 — The corrected object was added (O(log n) AVL insert + O(1) hash insert) and found by name.</figcaption></figure>
+<figure><img src="screenshots/08_lab_top.png"><figcaption>Fig. 8 — Data Structures Lab: heap tree, QuickSort steps, live benchmark and complexity table.</figcaption></figure>
+<figure><img src="screenshots/11_lab_arabic.png"><figcaption>Fig. 9 — The same Lab page in Arabic (right-to-left).</figcaption></figure>
+<figure><img src="screenshots/10_tracker_arabic.png"><figcaption>Fig. 10 — Tracker page in Arabic.</figcaption></figure>
+
+<h2>8. Limitations (stated honestly)</h2>
+<ul>
+  <li>The orbit model is two-body + first-order J2, <b>not SGP4</b>; there is no drag or Sun/Moon gravity. It is suitable for comparing objects over days, not for operations.</li>
+  <li>The collision probability is an educational estimate with an assumed position uncertainty; real services use covariance data from the tracker.</li>
+  <li>Re-entry lifetime comes from a rough altitude table.</li>
+  <li>The default catalogue is synthetic (clearly marked <i>DEMO DATA</i>). Real TLE files can be loaded; real catalogues also work with the console program.</li>
+  <li>"Recent re-entries" needs a live decay feed and is not available offline.</li>
+  <li>Screening 3,000 objects over 24 h takes about 6 seconds in the browser; larger catalogues scale roughly linearly with n.</li>
+</ul>
+
+<h2>9. Credits and originality statement</h2>
+<p>The interface idea, layout and feature set are inspired by <b>OrbitSmith</b> (orbitsmith.net) by Seita Iizuka, who gave written
+permission to use the layout and feature set as a guide, on condition that OrbitSmith is credited and that the team's own work is
+clearly documented as its own. <b>Our own work:</b> every data structure, the orbit propagator, the catalogue, the conjunction
+engine and Pc model, the console application, the unit tests, the WebAssembly interface, the 3-D renderer, all pages
+(including the Data Structures Lab, catalogue management and bilingual interface) and this report. Other credits: the
+<i>days-from-civil</i> algorithm (Howard Hinnant); Earth map picture: NASA Visible Earth, Blue Marble collection (visibleearth.nasa.gov/collection/1484/blue-marble); optional real data from CelesTrak and
+Space-Track.</p>
+
+</body>
+</html>

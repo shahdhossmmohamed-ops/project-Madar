@@ -1,0 +1,127 @@
+=== T1 delete an id that does not exist
+--- input: 2 999999999 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   NORAD id to delete:   -> No object with id 999999999.
+
+Choice: 
+
+=== T2 invalid numbers are rejected and re-asked
+--- input: 2 abc -5 12345 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   NORAD id to delete:   Invalid number. Please enter a value between 1 and 1e+09.
+  NORAD id to delete:   Invalid number. Please enter a value between 1 and 1e+09.
+  NORAD id to delete:   -> No object with id 12345.
+
+Choice: 
+
+=== T3 duplicate id is refused
+--- input: 1 900001 X 0 51.6 10 0.0005 0 0 15.5 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   NORAD id (1..999999999):   Name:   Type (0=active satellite, 1=debris, 2=rocket body):   Inclination (deg, 0..180):   RAAN (deg, 0..359.99):   Eccentricity (0..0.94):   Argument of perigee (deg):   Mean anomaly (deg):   Mean motion (rev/day, 0.5..17):   -> An object with id 900001 already exists.
+
+Choice: 
+
+=== T4 eccentricity 1.7 rejected, then add + search
+--- input: 1 25544 ISS TEST 0 51.6 10 1.7 0.0005 0 0 15.5 4 iss test 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   NORAD id (1..999999999):   Name:   Type (0=active satellite, 1=debris, 2=rocket body):   Inclination (deg, 0..180):   RAAN (deg, 0..359.99):   Eccentricity (0..0.94):   Invalid number. Please enter a value between 0 and 0.94.
+  Eccentricity (0..0.94):   Argument of perigee (deg):   Mean anomaly (deg):   Mean motion (rev/day, 0.5..17):   -> Object added.
+
+Choice:   Search text or id:   25544   ISS TEST                   ACTIVE      LEO  perigee    413.3 km  apogee    420.1 km  period    92.90 min  inc  51.60
+
+Choice: 
+
+=== T5 search with no result
+--- input: 4 zzzz 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   Search text or id:   No matches.
+
+Choice: 
+
+=== T6 altitude band 900-910 km (AVL range query)
+--- input: 6 900 910 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   Lower altitude (km):   Upper altitude (km):   78 object(s) occupy the band 900-910 km.
+  901753  DEMO-MOLNIYA-1             ACTIVE      HEO  perigee    526.7 km  apogee  39831.3 km  period   717.85 min  inc  63.40
+  901754  DEMO-MOLNIYA-2             ACTIVE      HEO  perigee    526.7 km  apogee  39831.3 km  period   717.85 min  inc  63.40
+  901755  DEMO-MOLNIYA-3             ACTIVE      HEO  perigee    526.7 km  apogee  39831.3 km  period   717.85 min  inc  63.40
+  901756  DEMO-MOLNIYA-4             ACTIVE      HEO  perigee    526.7 km  apogee  39831.3 km  period   717.85 min  inc  63.40
+  901757  DEMO-MOLNIYA-5             ACTIVE      HEO  perigee    526.7 km  apogee  39831.3 km  period   717.85 min  inc  63.40
+  901758  DEMO-MOLNIYA-6             ACTIVE      HEO  perigee    526.7 km  apogee  39831.3 km  period   717.85 min  inc  63.40
+  901592  DEMO R/B (X2)              ROCKET_BODY LEO  perigee    804.5 km  apogee    900.2 km  period   101.98 min  inc  56.09
+  901607  DEMO R/B (M3)              ROCKET_BODY LEO  perigee    822.6 km  apogee    927.9 km  period   102.46 min  inc  59.31
+  901626  DEMO R/B (F4)              ROCKET_BODY LEO  perigee    838.5 km  apogee    900.4 km  period   102.34 min  inc  95.06
+  901487  UNKNOWN DEB                DEBRIS      LEO  perigee    840.4 km  apogee    903.6 km  period   102.40 min  inc  26.35
+  ... and 68 more
+
+Choice: 
+
+=== T7 sort by altitude descending (QuickSort)
+--- input: 5 2 1 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   Sort by (0=id 1=name 2=altitude 3=period 4=inclination):   Order (0=ascending 1=descending):   901690  DEMO-GEO-048               ACTIVE      GEO  perigee  35799.8 km  apogee  35800.5 km  period  1436.79 min  inc   4.21
+  901656  DEMO-GEO-014               ACTIVE      GEO  perigee  35796.3 km  apogee  35799.1 km  period  1436.66 min  inc   1.05
+  901717  DEMO-GEO-075               ACTIVE      GEO  perigee  35795.3 km  apogee  35800.4 km  period  1436.67 min  inc   8.10
+  901654  DEMO-GEO-012               ACTIVE      GEO  perigee  35795.1 km  apogee  35802.6 km  period  1436.72 min  inc   3.23
+  901719  DEMO-GEO-077               ACTIVE      GEO  perigee  35795.1 km  apogee  35796.8 km  period  1436.58 min  inc   0.45
+  901715  DEMO-GEO-073 DEB           DEBRIS      GEO  perigee  35794.3 km  apogee  35808.2 km  period  1436.85 min  inc   5.15
+  901679  DEMO-GEO-037 DEB           DEBRIS      GEO  perigee  35792.4 km  apogee  35802.9 km  period  1436.66 min  inc   3.15
+  901648  DEMO-GEO-006               ACTIVE      GEO  perigee  35792.0 km  apogee  35809.1 km  period  1436.81 min  inc   3.03
+  901702  DEMO-GEO-060               ACTIVE      GEO  perigee  35791.6 km  apogee  35796.3 km  period  1436.47 min  inc   2.10
+  901664  DEMO-GEO-022               ACTIVE      GEO  perigee  35789.0 km  apogee  35794.0 km  period  1436.35 min  inc   1.22
+  901661  DEMO-GEO-019 DEB           DEBRIS      GEO  perigee  35788.7 km  apogee  35793.7 km  period  1436.33 min  inc   1.75
+  901653  DEMO-GEO-011               ACTIVE      GEO  perigee  35788.1 km  apogee  35802.9 km  period  1436.55 min  inc   3.80
+  901660  DEMO-GEO-018               ACTIVE      GEO  perigee  35787.3 km  apogee  35792.9 km  period  1436.28 min  inc   4.91
+  901662  DEMO-GEO-020               ACTIVE      GEO  perigee  35787.2 km  apogee  35787.5 km  period  1436.13 min  inc   0.24
+  901699  DEMO-GEO-057               ACTIVE      GEO  perigee  35786.5 km  apogee  35790.4 km  period  1436.19 min  inc   3.19
+  ... and 1985 more
+
+Choice: 
+
+=== T8 conjunction screening, 6 h, < 1 km
+--- input: 7 6 1 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   Window (hours, 0.1..72):   Report approaches closer than (km, 0.1..50):   4 conjunction(s). pre-filter kept 1999 objects, 1801296 pair checks, 2926 refinements.
+  MEDIUM Pc=2.46e-06 miss=  0.476 km v= 4.64 km/s  DEMOSTAR-0040 x TEST-ENCOUNTER-3 DEB  at 2026-11-02 17:04:20 UTC
+  MEDIUM Pc=1.86e-06 miss=  0.992 km v=12.16 km/s  DEMOSTAR-0697 x TEST-ENCOUNTER-5 DEB  at 2026-11-02 14:52:28 UTC
+  MEDIUM Pc=1.77e-07 miss=  0.668 km v=11.08 km/s  BREAKUP-A DEB x UNKNOWN DEB  at 2026-11-02 15:15:30 UTC
+  MEDIUM Pc=1.26e-07 miss=  0.792 km v=14.39 km/s  BREAKUP-B DEB x UNKNOWN DEB  at 2026-11-02 18:00:08 UTC
+
+Choice: 
+
+=== T9 collision probability for two objects
+--- input: 8 900001 900002 7 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   Object 1 id:   Object 2 id:   Window (days, 0.1..30):   closest sampled distance 1159.164 km at 2026-11-09 08:59:10 UTC
+  close approaches: 0, max Pc 0.00e+00, cumulative Pc 0.00e+00
+
+Choice: 
+
+=== T10 collision probability, same object twice
+--- input: 8 900001 900001 7 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   Object 1 id:   Object 2 id:   Window (days, 0.1..30):   Please choose two different objects.
+
+Choice: 
+
+=== T11 statistics and data-structure state
+--- input: 9 0 
+No file given: generated 2000 SYNTHETIC demo objects (not real data).
+
+Choice:   objects 2000 | active 989 debris 908 rocket bodies 103 | constellation 820
+  LEO 1884  MEO 30  GEO 80  HEO 6
+  AVL tree: 2000 nodes, height 12 (a perfect tree would be 11), 1733 rotations so far, valid=yes
+  Hash table: 2000 entries, 4096 buckets, load 0.49, 8 rehashes, longest chain 4
+
+Choice: 
+
